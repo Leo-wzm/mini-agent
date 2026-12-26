@@ -1,0 +1,1 @@
+# Local preview only. Configure DEEPSEEK_KEY_PATH to use the model.

@@ -1,0 +1,63 @@
+name: mini-agent
+services:
+  app:
+    build:
+      context: .
+      target: app
+    image: mini-agent:local
+    ports:
+      - "127.0.0.1:${PORT:-8787}:8787"
+    environment:
+      TZ: Asia/Shanghai
+      DATA_DIR: /data
+      WEB_DIR: /app/web
+      DOCS_DIR: /docs
+      MODEL_DIR: /models
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
+      DEEPSEEK_KEY_FILE: /run/secrets/deepseek
+      MAX_STEPS: ${MAX_STEPS:-10}
+      KEEP_TURNS: ${KEEP_TURNS:-10}
+      CONTEXT_BUDGET: ${CONTEXT_BUDGET:-16000}
+      MODEL_TIMEOUT: ${MODEL_TIMEOUT:-60}
+      TOOL_TIMEOUT: ${TOOL_TIMEOUT:-20}
+      RUN_TIMEOUT: ${RUN_TIMEOUT:-240}
+    secrets:
+      - deepseek
+    volumes:
+      - agent-data:/data
+      - ./models:/models:ro
+      - ./sample_docs:/docs:ro
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8787/api/health',timeout=4)"]
+      interval: 15s
+      retries: 5
+      timeout: 6s
+      start_period: 20s
+  test:
+    profiles: ["test"]
+    build:
+      context: .
+      target: test
+    volumes:
+      - ./models:/models:ro
+    network_mode: none
+    environment:
+      MODEL_DIR: /models
+      TZ: Asia/Shanghai
+    read_only: true
+    tmpfs:
+      - /tmp:size=192m
+secrets:
+  deepseek:
+    file: ${DEEPSEEK_KEY_PATH:-./no-key.txt}
+volumes:
+  agent-data:
